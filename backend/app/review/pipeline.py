@@ -150,13 +150,15 @@ def enrich_policy_hits(
 
 
 def _evidence_queries(risks: list[RiskItem]) -> list[str]:
-    """按风险收集检索用文本：优先建议（讲"要什么样的条款"，话题对口），没有才退回证据原文。
+    """按风险收集检索用文本：优先中文风险标签（如"违约金比例畸高"），没有才退回建议/证据。
 
-    与政策检索同一口径；法规/案例检索共用这一份 query，一次收集三库共用。
+    法规/案例检索按话题匹配，风险标签比修复建议更对口——建议文本夹带动作词
+    （"修改""下调""提高"），会把著作权法第三十六条（修改作品）这类弱相关条文
+    检索出来。政策检索有自己的 query 口径（enrich_policy_hits 内部处理），不走这里。
     """
     out: list[str] = []
     for risk in risks:
-        q = risk.suggestion or risk.evidence
+        q = risk.label or risk.suggestion or risk.evidence
         if q:
             out.append(q)
     return out
