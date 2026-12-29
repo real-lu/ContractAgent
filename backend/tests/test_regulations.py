@@ -53,10 +53,10 @@ def test_revoked_regulation_skipped(monkeypatch, tmp_path) -> None:
 
 
 def test_real_regulations_loadable() -> None:
-    """真实法规目录可加载：3 份选编，编号 R-01~R-03，均含条文结构。"""
+    """真实法规目录可加载：8 份选编，编号 R-01~R-08，均含条文结构。"""
     docs = regs.load_regulations()
     refs = sorted({doc.policy_ref for doc in docs})
-    assert refs == ["R-01", "R-02", "R-03"]
+    assert refs == [f"R-{i:02d}" for i in range(1, 9)]
     # 每份至少有文件头 + 1 条条文
     per = {}
     for doc in docs:
