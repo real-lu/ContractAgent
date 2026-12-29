@@ -16,7 +16,7 @@ from backend.app.policy.rag import POLICY_DIR, _split_doc_articles, get_store
 
 # 文件头元信息形如「文件编号：P-01　　版本：V2.0　　生效日期：2026年9月5日」；
 # 法规文件头用「施行日期」（法规语境标准叫法），台账归一到生效日期列展示
-_META_RE = re.compile(r"(版本|生效日期|施行日期)\s*[：:]\s*([^\s　]+)")
+_META_RE = re.compile(r"(版本|生效日期|施行日期|失效日期)\s*[：:]\s*([^\s　]+)")
 
 
 def _file_sha256(path: Path) -> str:

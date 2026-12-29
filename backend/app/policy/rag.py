@@ -18,7 +18,7 @@ import socket
 import sys
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -151,6 +151,57 @@ def revoked_sources() -> set[str]:
         except OSError:
             continue
     return revoked
+
+
+_DATE_RE = re.compile(r"(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})")
+
+
+def _parse_temporal_date(header: str, key: str) -> date | None:
+    """从文件头取一项日期（生效日期/施行日期/失效日期），解析失败返回 None。
+
+    兼容「生效日期」「施行日期」两种写法（法规用施行日期，政策用生效日期），
+    格式兼容 2021-01-01 / 2021.1.1。
+    """
+    from backend.app.policy.corpus import _meta
+
+    value = _meta(header, key)
+    m = _DATE_RE.search(value)
+    if not m:
+        return None
+    try:
+        return date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    except ValueError:
+        return None
+
+
+def not_effective_sources(directory: Path) -> set[str]:
+    """扫语料目录，返回当前不具时效效力的文件名集合（检索召回排除用）。
+
+    判定：文件头「生效日期/施行日期」晚于今天 → 尚未生效；「失效日期」早于今天 →
+    已失效。两者都不写 → 视为现行（只靠状态行兜底，与废止过滤同一口径）。
+    案例（裁判日期）是历史事实，调用方不应把案例目录传进来。
+    """
+    today = date.today()
+    excluded: set[str] = set()
+    if not directory.is_dir():
+        return excluded
+    for path in sorted(directory.glob("*.md")):
+        try:
+            header = path.read_text(encoding="utf-8")[:400]
+        except OSError:
+            continue
+        effective = _parse_temporal_date(header, "生效日期")
+        if effective is None:
+            effective = _parse_temporal_date(header, "施行日期")
+        expiry = _parse_temporal_date(header, "失效日期")
+        # 分支：生效日期在未来 → 尚未生效，不参与当前检索
+        if effective is not None and effective > today:
+            excluded.add(path.name)
+            continue
+        # 分支：失效日期在过去 → 已失效，不参与当前检索
+        if expiry is not None and expiry < today:
+            excluded.add(path.name)
+    return excluded
 
 
 class MemoryStore:
@@ -579,7 +630,9 @@ class HybridRetriever:
         bm25_hits = self.bm25.search(query, k=self.pool)
         return self._rerank(
             query,
-            self._drop_revoked(rrf_fuse([vector_hits, bm25_hits], k=self.rrf_k, top_k=self.pool)),
+            self._drop_not_effective(
+                self._drop_revoked(rrf_fuse([vector_hits, bm25_hits], k=self.rrf_k, top_k=self.pool))
+            ),
             k,
         )
 
@@ -610,6 +663,15 @@ class HybridRetriever:
         if not revoked:
             return hits
         return [hit for hit in hits if hit.source not in revoked]
+
+    @staticmethod
+    def _drop_not_effective(hits: list[PolicyHit]) -> list[PolicyHit]:
+        """融合结果按时效兜底过滤：未生效（生效日期在未来）或已失效（失效日期
+        在过去）的文件不作为当前审查依据。语料快照问题与废止过滤相同。"""
+        excluded = not_effective_sources(POLICY_DIR)
+        if not excluded:
+            return hits
+        return [hit for hit in hits if hit.source not in excluded]
 
     def _rerank(self, query: str, hits: list[PolicyHit], k: int) -> list[PolicyHit]:
         """rerank 失败时保留 RRF 排序，不让精排抖动阻断检索。"""

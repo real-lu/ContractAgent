@@ -13,6 +13,7 @@ from pathlib import Path
 from backend.app.config import BASE_DIR, settings
 from backend.app.policy.rag import (
     REVOKED_MARK,
+    not_effective_sources,
     HybridRetriever,
     IndexDoc,
     MemoryStore,
@@ -41,6 +42,14 @@ def revoked_regulation_sources() -> set[str]:
         except OSError:
             continue
     return revoked
+
+
+def not_effective_regulation_sources() -> set[str]:
+    """扫法规目录，未生效（施行日期在未来）或已失效（失效日期在过去）的文件集合。
+
+    与废止过滤同一兜底口径；案例库不适用（裁判日期是历史事实，无时效语义）。
+    """
+    return not_effective_sources(REGULATIONS_DIR)
 
 
 def load_regulations() -> list[IndexDoc]:
@@ -127,10 +136,10 @@ def retrieve_regulations(
     mode = mode or "hybrid"
     pool = k * 3
     hits = _get_regulation_hybrid(backend, embedding_model).search(query, k=pool)
-    # 分支：融合结果按磁盘废止状态兜底（BM25 语料是构建时快照，同政策库口径）
-    revoked = revoked_regulation_sources()
-    if revoked:
-        hits = [hit for hit in hits if hit.source not in revoked]
+    # 分支：融合结果按磁盘废止/时效状态兜底（BM25 语料是构建时快照，同政策库口径）
+    excluded = revoked_regulation_sources() | not_effective_regulation_sources()
+    if excluded:
+        hits = [hit for hit in hits if hit.source not in excluded]
     return _dedupe_by_regulation(hits, k)
 
 
