@@ -46,6 +46,7 @@ Thumbs.db
 # 文档约定
 *.md
 !/README.md
+!/AGENTS.md
 !docs/*.md
 # 知识库语料（自建演示内容，README 已声明合规）：政策/法规/案例/合同样本必须入库，
 # 否则 clone 后检索链路无语料、测试跑不了
