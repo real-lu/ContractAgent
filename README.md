@@ -10,13 +10,15 @@
 [![Node.js](https://img.shields.io/badge/Node.js-20.19%2B-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 ![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows-0078D6?style=flat-square)
 
-![后端测试](https://img.shields.io/badge/%E5%90%8E%E7%AB%AF%E6%B5%8B%E8%AF%95-474%20%E9%A1%B9%E5%85%A8%E7%BB%BF-brightgreen?style=flat-square&logo=pytest&logoColor=white)
+![后端测试](https://img.shields.io/badge/%E5%90%8E%E7%AB%AF%E6%B5%8B%E8%AF%95-488%20%E9%A1%B9%E5%85%A8%E7%BB%BF-brightgreen?style=flat-square&logo=pytest&logoColor=white)
 ![前端测试](https://img.shields.io/badge/%E5%89%8D%E7%AB%AF%E6%B5%8B%E8%AF%95-20%20%E9%A1%B9%E9%80%9A%E8%BF%87-brightgreen?style=flat-square&logo=vitest&logoColor=white)
 ![政策库](https://img.shields.io/badge/%E6%94%BF%E7%AD%96%E5%BA%93-15%20%E4%BB%BD%20%2F%2072%20%E6%9D%A1-blueviolet?style=flat-square)
+![法规库](https://img.shields.io/badge/%E6%B3%95%E8%A7%84%E5%BA%93-8%20%E9%83%A8%20%2F%2073%20%E6%9D%A1-blue?style=flat-square)
+![案例库](https://img.shields.io/badge/%E6%A1%88%E4%BE%8B%E5%BA%93-73%20%E4%BB%BD-teal?style=flat-square)
 ![最近提交](https://img.shields.io/github/last-commit/yangYang910aaa/ContractAgent?label=%E6%9C%80%E8%BF%91%E6%8F%90%E4%BA%A4&color=blue&style=flat-square&logo=git&logoColor=white)
 
 [它解决什么](#它解决什么) · [它是怎么审的](#它是怎么审的) · [三幕演示](#三幕演示) · [工作台](#工作台) ·
-[政策库](#政策库) · [设计取舍](#设计取舍) · [跑起来](#跑起来) · [已知限制](#已知限制)
+[知识库](#知识库) · [设计取舍](#设计取舍) · [跑起来](#跑起来) · [已知限制](#已知限制)
 
 </div>
 
@@ -42,7 +44,7 @@
 | --- | --- |
 | **读得懂格式** | Word、PDF、扫描件（OCR）进来就是结构化要素：金额、日期、比例、主体 |
 | **核得准数字** | 比例、金额、期限由规则引擎判定，模型只负责读合同、抄出依据句 |
-| **说得出依据** | 每条风险挂原文摘录与政策条文编号，引用要过"引用核对"这一关 |
+| **说得出依据** | 每条风险挂原文摘录、政策条文编号与法条依据（grounding 映射 + 检索兜底），引用要过"引用核对"这一关 |
 | **该拦的拦得住** | 命中高风险就停在闸口，放行要留意见、打回要填原因，全程留痕 |
 | **兜得住漏检** | 双审模式：复核模型不看主审结论，独立再查一遍，两边对不上由复核门裁决 |
 
@@ -141,7 +143,7 @@ flowchart TD
 
 </div>
 
-## 政策库
+## 知识库
 
 **规则要有出处：政策条文进得了库、查得到、报告里的引用对得上，审查结论才站得住。**
 
@@ -149,6 +151,17 @@ flowchart TD
 起稿页会做体例重排、与现有政策的重叠分级与冲突初筛；确认后一键入库（预览 → 增量同步 → 核对，
 核对不过自动退回）。也可以只给一段需求，让模型按现有体例起草条文，并把**该挂的风险类型、
 建议造的验证样本、建议的检索标准答案**一并给出来当草稿。
+
+政策之外还有两层知识源，让依据从"我们公司怎么规定"扩展到"法律怎么规定、法院怎么判"：
+
+| 知识源 | 内容 | 用途 |
+| --- | --- | --- |
+| **政策库 P-01~P-15** | 内部初审制度（75 条条文） | 规则引擎判定的直接依据，报告"政策依据"行 |
+| **法规库 R-01~R-08** | 八部法律选编（73 条条文：民法典合同编、个保法、数据安全法、劳动合同法、电商法、消保法、著作权法、广告法） | 风险的法条 grounding 映射 + 检索兜底，报告"法条依据"行 |
+| **案例库 C-01~C-73** | 人民法院案例库公开参考案例 | 同类条款在真实纠纷里怎么判，报告"案例参考"段 |
+
+每条风险的法条引用走 grounding 映射（`risk_type → R-xx` 确定性对应），无映射的风险由
+法规/案例检索按话题兜底——报告依据层完整，不是只靠内部制度自说自话。
 
 <div align="center">
 
@@ -238,7 +251,7 @@ flowchart TD
 | 后端 | FastAPI + LangGraph（审核图、人工审批中断与恢复、检查点） |
 | 前端 | Vue 3 + TypeScript + Vite（上传 / 队列 / 详情 / 政策库四个视图） |
 | 抽取与复核 | 结构化输出（Pydantic 模型）+ 原文引证；关键字段双读比对 |
-| 检索 | Qdrant 政策库（向量 + BM25 + rerank），不可用时自动退回内存检索 |
+| 检索 | Qdrant 三库联邦（政策 75 条 / 法规 73 条 / 案例 73 条，向量 + BM25），不可用时自动退回内存检索 |
 | 模型 | OpenAI 兼容的对话模型 + embedding 模型，均可在 `.env` 里替换 |
 | 持久化 | 任务与审批可存 MySQL（不配则全内存） |
 | 接入 | MCP 服务端（stdio）：提交合同 / 取报告 / 问政策库 / 问合同四个工具 |
@@ -303,6 +316,8 @@ frontend/src/             上传 / 队列 / 详情 / 政策库四个视图与各
 - 扫描件 OCR 对大写金额、盖章处日期会有识别偏差，靠"抄原文 + 确定性归一化"兜住；
 - 对话助手是否真的去检索取决于模型本身，不调工具时靠报告里已有的依据补引用芯片；
 - 时效过滤已接入政策与法规检索：未生效（生效/施行日期在未来）与已失效（失效日期在过去）的文件不作为审查依据；失效日期字段按需在语料文件头标注。
+- 案例检索按话题匹配，部分风险话题（如"责任上限过低"）仍可能带出环境污染等弱相关案例——top2 命中质量已用风险标签替代建议文本改善，但未完全消除；
+- 法条 grounding 映射覆盖 24 类核心风险类型，无映射的风险由法规检索按话题兜底（检索结果可能与映射不一致，以映射为准）。
 
 ## 说明
 
