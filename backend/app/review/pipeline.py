@@ -26,6 +26,7 @@ from backend.app.policy.cases import retrieve_cases_many
 from backend.app.policy.regulations import retrieve_regulations_many
 from backend.app.policy.rag import PolicyHit, load_policy_full, retrieve_policies_many
 from backend.app.review.rules import grade_report, infer_effective_from_signature, run_rules
+from backend.app.review.rules.regulation_map import regulation_for
 from backend.app.schemas import ContractModel, RiskItem
 from backend.app.usage import track_usage
 
@@ -333,6 +334,19 @@ def _plain(value):
     return value.model_dump(mode="json") if hasattr(value, "model_dump") else value
 
 
+def _attach_regulation_refs(risks: list[RiskItem]) -> list[RiskItem]:
+    """按 risk_type 查 grounding 映射，给每条风险挂法条引用。
+
+    有映射 → regulation_ref/regulation_article 填法条编号与条文说明（确定引用）；
+    无映射 → 保持 None/空串，由 enrich_regulation_hits 检索兜底（不阻断）。
+    """
+    for risk in risks:
+        mapped = regulation_for(risk.risk_type)
+        if mapped and not risk.regulation_ref:
+            risk.regulation_ref, risk.regulation_article = mapped
+    return risks
+
+
 def _risk_items(risks) -> list[RiskItem]:
     """风险清单 → 规则侧对象，供评级现算：离线链路给对象、图链路给已序列化的 dict，两种都收。"""
     return [risk if isinstance(risk, RiskItem) else RiskItem(**risk) for risk in (risks or [])]
@@ -397,6 +411,7 @@ def run_review(
             )
         # 规则链只在 rules.run_rules 里定义一次，与在线图链路共用
         risks = run_rules(extracted, text)
+        risks = _attach_regulation_refs(risks)
         review: dict | None = None
         # 这种情况是：双审模式 → 盲审复核并与主审合并（合并后的新增 high 也参与检索引用）
         if review_mode == "double":

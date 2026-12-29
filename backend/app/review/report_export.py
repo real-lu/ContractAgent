@@ -148,6 +148,9 @@ def export_report_docx(report: dict, path: str | Path) -> Path:
             para(f"证据：{quote}", size=9.5, after=1)
         if risk.get("policy_ref"):
             para(f"政策依据：{risk['policy_ref']}", size=9.5, after=1)
+        if risk.get("regulation_ref"):
+            article = risk.get("regulation_article") or ""
+            para(f"法条依据：{risk['regulation_ref']} {article}", size=9.5, after=1)
         if risk.get("suggestion"):
             para(f"建议：{risk['suggestion']}", size=9.5, after=4)
 
@@ -228,6 +231,9 @@ def export_report_pdf(report: dict, path: str | Path) -> Path:
             flow.append(Paragraph(_escape_pdf_text(f"证据：{quote}"), small))
         if risk.get("policy_ref"):
             flow.append(Paragraph(_escape_pdf_text(f"政策依据：{risk['policy_ref']}"), small))
+        if risk.get("regulation_ref"):
+            article = risk.get("regulation_article") or ""
+            flow.append(Paragraph(_escape_pdf_text(f"法条依据：{risk['regulation_ref']} {article}"), small))
         if risk.get("suggestion"):
             flow.append(Paragraph(_escape_pdf_text(f"建议：{risk['suggestion']}"), small))
         flow.append(Spacer(1, 0.15 * cm))

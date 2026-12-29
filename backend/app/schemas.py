@@ -101,6 +101,8 @@ class RiskItem(BaseModel):
     # 由规则引擎的定位环节填（说明句在正文里搜不到时，用它回指原文）
     evidence_quote: str = ""
     policy_ref: str | None = None  # 政策引用（如 "政策库检索结果）
+    regulation_ref: str | None = None  # 法条引用（R-xx，grounding 映射；None=检索兜底）
+    regulation_article: str = ""  # 法条条文说明（如"民法典第五百八十五条 违约金约定与司法调整"）
     suggestion: str = ""  # 建议
     field: str | None = None  # 关联的 ContractModel 字段名
     # 风险来源：rules=主审确定性规则（默认）/ review=盲审复核新增（双审模式并入的 high）

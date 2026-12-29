@@ -25,6 +25,7 @@ from backend.app.review.pipeline import (
     infer_effective_from_signature,
 )
 from backend.app.review.reviewer import BlindReviewOutput, blind_review, merge_review
+from backend.app.review.pipeline import _attach_regulation_refs
 from backend.app.review.rules import grade_report, run_rules
 from backend.app.schemas import ContractModel, RiskItem
 from backend.app.usage import current_usage, merge_usage, track_usage
@@ -155,6 +156,7 @@ def build_review_graph(
         model = ContractModel.model_validate(state["extracted"])
         text = state.get("text") or ""
         risks = run_rules(model, text)
+        risks = _attach_regulation_refs(risks)
         return {"risks": [r.model_dump(mode="json") for r in risks], "rerun": False}
 
     def review_node(state: ReviewState) -> dict:
